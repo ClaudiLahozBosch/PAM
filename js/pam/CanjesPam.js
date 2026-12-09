@@ -9,10 +9,10 @@
 //   · Cierre: tras publicarlo todo en el foro («pam.aprobacion»), se ponen los dos enlaces en la Bóveda de PAM y se
 //     hace su «Ya lo publiqué».
 // La pastilla «✦ Mi PJ · Canjes» es la de siempre (abajo a la derecha de PAM).
-import { abrirPuerta, crearEl, estilos } from './ui/Puerta.js?v=2.5.0';
-import { claveCuenta } from '../reglas/Canjes.js?v=2.5.0';
-import { cambiosDeCanje } from '../reglas/CambiosFicha.js?v=2.5.0';
-import { esMovimientoDe } from '../reglas/LlevarCanje.js?v=2.5.0';
+import { abrirPuerta, crearEl, estilos } from './ui/Puerta.js?v=2.5.3';
+import { claveCuenta } from '../reglas/Canjes.js?v=2.5.3';
+import { cambiosDeCanje } from '../reglas/CambiosFicha.js?v=2.5.3';
+import { esMovimientoDe } from '../reglas/LlevarCanje.js?v=2.5.3';
 
 const CLAVE_PAQUETE = 'pam.paquete', CLAVE_PETICION = 'pam.peticion', CLAVE_APROBACION = 'pam.aprobacion';
 const numero = txt => { const l = String(txt == null ? '' : txt).replace(/[^\d-]/g, ''); return l === '' || l === '-' ? NaN : parseInt(l, 10); };
@@ -236,14 +236,8 @@ export function crearCanjesPam({ agente, pam, doc, foros }) {
     raiz.appendChild(el('div', { clase: 'box' }, [hd, bd]));
   }
 
-  /* Tras importar la ficha con «Datos del foro → PAM», «Llevar a la calculadora» para que la Tabla de Canjes parta de
-     la ficha nueva (como hacía Mi PJ). */
-  function vigilarImportacion() {
-    new win.MutationObserver(cambios => cambios.forEach(c => c.addedNodes.forEach(nodo => {
-      if (nodo.nodeType !== 1) return;
-      if (nodo.classList && nodo.classList.contains('fd-toast') && /se actualizó[^.]*\bficha\b/i.test(nodo.textContent || '')) setTimeout(() => { try { pam.llevarCalculadora(); } catch (e) { /* PAM sin calculadora */ } }, 300);
-    }))).observe(doc.body, { childList: true });
-  }
+  /* 2.5.2 (N13): «Llevar a la calculadora» tras importar la ficha ya no se pulsa desde aquí (salía el confirm() del
+     navegador si había algo en el carrito): es la casilla 4 de «Datos del foro → PAM» (js/paginas/inicio/foroAntiguo.js). */
 
   /** Al llegar desde el foro con un canje publicado pendiente, la puerta de cierre se abre sola (y al volver a la pestaña). */
   async function revisarPendientes() {
@@ -251,5 +245,5 @@ export function crearCanjesPam({ agente, pam, doc, foros }) {
     if (await pendiente(CLAVE_APROBACION)) await abrirCierre(true); else await pintar();
   }
 
-  return { pintar, preparar, abrirCierre, revisarPendientes, vigilarImportacion, accionPreparar, accionCierre };
+  return { pintar, preparar, abrirCierre, revisarPendientes, accionPreparar, accionCierre };
 }

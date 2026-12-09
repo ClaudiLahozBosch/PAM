@@ -65,26 +65,66 @@ let uid = 1;
    empezar por «grimorio.», viaja con la sesión con código. Antes se perdía al recargar PAM. */
 const K_CANJES = "grimorio.canjes";
 function guardarCanjes(){ almacen.guardar(K_CANJES, state); } /* 8d: con el almacén, misma clave */
-(function cargarCanjes(){
-  let g = null;
-  g = almacen.leer(K_CANJES, null); /* 8d: con el almacén */
-  if(!g || typeof g!=="object" || Array.isArray(g)) return;
+/* lo guardado (g) sobre una Tabla vacía; 2.5.3: también al cambiar de personaje (con la pestaña que se estaba viendo) */
+function aplicarGuardado(g, uiDeAhora){
   const st = makeInitialState(), obj = v => v && typeof v==="object" && !Array.isArray(v);
-  Object.keys(g).forEach(k=>{
+  if(obj(g)) Object.keys(g).forEach(k=>{
     if(!(k in st)) st[k] = g[k];                                   // p. ej. bgsBase (lo pone «Llevar a la calculadora»)
     else if(obj(st[k]) && obj(g[k])) Object.assign(st[k], g[k]);
     else if(Array.isArray(st[k]) ? Array.isArray(g[k]) : typeof st[k]===typeof g[k]) st[k] = g[k];
   });
   if(!st.armas.length) st.armas = [newArma(1)];
+  if(uiDeAhora) st.ui = uiDeAhora;
   state = st;
   uid = state.cart.reduce((m,i)=>Math.max(m, Number(i.id)||0), 0) + 1;
   document.getElementById("inpDisponibles").value = state.disponibles;
   document.getElementById("inpPL").value = state.plDisponibles;
+}
+(function cargarCanjes(){
+  let g = null;
+  g = almacen.leer(K_CANJES, null); /* 8d: con el almacén */
+  if(!g || typeof g!=="object" || Array.isArray(g)) return;
+  aplicarGuardado(g);
 })();
 w.addEventListener("pagehide", guardarCanjes);
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") guardarCanjes(); });
+
+/* 2.5.3 · Una calculadora por personaje de Mi Ficha, como la bóveda, los roles o el Coloreador (cd_pj.<id>).
+   «grimorio.canjes» sigue siendo la del personaje activo (lo de siempre); la de cada uno queda en
+   «grimorio.canjes.pj.<id>» al cambiar de personaje, y vuelve al volver a él. Un personaje que todavía no tiene
+   calculadora empieza vacío y con los niveles de su ficha («Llevar a la calculadora»). La pestaña que se está
+   viendo no cambia. La primera vez (o con datos de antes de la 2.5.3), la calculadora que había es del personaje activo. */
+const K_PJ = id => K_CANJES + ".pj." + id;
+const pjActivoTC = () => { try { return (w.pamPjs && w.pamPjs.activa()) || null; } catch(e){ return null; } };
+let pjCalc = null;
+function revisarPjCalc(){
+  const id = pjActivoTC();
+  if(!id || id === pjCalc) return;
+  const antes = pjCalc; pjCalc = id;
+  if(antes === null) return;                       // al abrir PAM: la de ahora ya es la de este personaje
+  almacen.guardar(K_PJ(antes), state);             // la del que se deja
+  const g = almacen.leer(K_PJ(id), null), nueva = !g || typeof g!=="object" || Array.isArray(g);
+  aplicarGuardado(nueva ? null : g, state.ui);
+  renderAll();                                     // y lo guarda como «grimorio.canjes» (renderLedger)
+  if(nueva) setTimeout(()=>{ try{ if(pjActivoTC()===id && w.pamFicha) w.pamFicha.llevarCalculadora({sinPreguntar:true}); }catch(e){ /* sin Mi Ficha */ } }, 0);
+}
+document.addEventListener("pam:pjs", revisarPjCalc);
+
 /* R08: al cerrar un canje en PAM (Mi PJ), lo comprado ya está en la ficha: el carrito y las armas quedan vacíos */
-window.pamCanjes = { vaciarCarrito(){ state.cart = []; state.armas = [newArma(1)]; renderAll(); } };
+window.pamCanjes = { vaciarCarrito(){ state.cart = []; state.armas = [newArma(1)]; renderAll(); },
+  /* 2.5.2 (N13): cuántas cosas hay en el carrito, para avisarlo en «Datos del foro → PAM»; 2.5.3: de un personaje
+     (su calculadora guardada si no es el activo) */
+  enCarrito(id){
+    if(!id || id === (pjCalc || pjActivoTC())) return state.cart.length;
+    const g = almacen.leer(K_PJ(id), null);
+    return g && Array.isArray(g.cart) ? g.cart.length : 0;
+  },
+  /* 2.5.3: las grageas disponibles de la calculadora de un personaje (0 si todavía no tiene) */
+  disponibles(id){
+    if(!id || id === (pjCalc || pjActivoTC())) return Number(state.disponibles)||0;
+    const g = almacen.leer(K_PJ(id), null);
+    return g ? Number(g.disponibles)||0 : 0;
+  } };
 const ui =(k,def)=>{ if(!(k in state.ui)) state.ui[k]=def; return state.ui[k]; };
 
 function addToCart(cat, line, cost, pl=0, key=null, meta={}){

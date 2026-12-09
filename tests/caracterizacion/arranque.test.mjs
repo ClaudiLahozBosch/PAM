@@ -80,7 +80,8 @@ test('F17: los estilos de PAM, un archivo por página, son los de antes y en el 
   assert.deepEqual(archivos, JSON.parse(readFileSync(path.join(RAIZ, 'scripts/css-pam.json'), 'utf8')).map(f => 'css/' + f));
   const sinCabecera = f => readFileSync(path.join(RAIZ, f), 'utf8').replace(/^\/\* PAM · .*\*\/\n/, '');
   // css/configurar.css es de una página nueva (2.2.0, «Configurar Mi PJ»): no estaba en el pam.css de antes
-  const juntos = archivos.filter(f => f !== 'css/configurar.css').map(sinCabecera).join('');
+  // y 2.5.3: la nota de la calculadora en «Datos del foro → PAM» (.fd-calc, css/foro.css) es nueva
+  const juntos = archivos.filter(f => f !== 'css/configurar.css').map(sinCabecera).join('').split('\n').filter(l => !l.startsWith('.fd-sec .fd-calc')).join('\n');
   const antes = readFileSync(path.join(RAIZ, 'tests/legado/pam.css'), 'utf8');
   // lo único que cambia de sitio: las dos reglas de .pk-bar pasan delante de los efectos (no se tocan entre sí)
   const pkBar = antes.split('\n').filter(l => l.startsWith('.pk-bar')).join('\n') + '\n';

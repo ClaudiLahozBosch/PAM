@@ -9,10 +9,10 @@
 // Recibe la ventana: así las pruebas lo montan en una página de prueba junto al antiguo y comparan.
 // 0.7.0: sin el «Personalizada» antiguo (el «Código para el foro» usa solo el editor nuevo) y con los cálculos de
 // combate y puntos de js/reglas/Combate.js (buscar «0.7.0»).
-import { RANKS, RANK_SHORT, SKILL_LV, SKILL_NAME, ATTRS, ART, SKILLS, ALL_SKILLS, BG_TYPES, ADVS, cats, SUELDOS, SK_MAP } from './datos.js?v=2.5.0';
-import { ETAPAS, ESP_RAMAS, IDIOMA_NIV, VINC, emptyFicha, normFicha, exampleFicha } from './modelo.js?v=2.5.0';
-import { A, S, sanador, parseEmpleosDSL } from './empleos.js?v=2.5.0';
-import { combate as combateReglas, puntos as puntosReglas } from '../../reglas/Combate.js?v=2.5.0';
+import { RANKS, RANK_SHORT, SKILL_LV, SKILL_NAME, ATTRS, ART, SKILLS, ALL_SKILLS, BG_TYPES, ADVS, cats, SUELDOS, SK_MAP } from './datos.js?v=2.5.3';
+import { ETAPAS, ESP_RAMAS, IDIOMA_NIV, VINC, emptyFicha, normFicha, exampleFicha } from './modelo.js?v=2.5.3';
+import { A, S, sanador, parseEmpleosDSL } from './empleos.js?v=2.5.3';
+import { combate as combateReglas, puntos as puntosReglas } from '../../reglas/Combate.js?v=2.5.3';
 
 /**
  * @param {Window} w la ventana de PAM
@@ -1233,9 +1233,10 @@ function aplicarCanje(cambios){
   if(r.hechos.length){ persist(); flushSave(); renderFicha(); }
   return r;
 }
-function llevarCalculadora(){
+/* 2.5.2 (N13): con sinPreguntar (la casilla de «Datos del foro → PAM», que ya avisa del carrito) no sale el confirm() */
+function llevarCalculadora(op){
   if(typeof TC.state==='undefined'){ toast('No encuentro la calculadora'); return; }
-  if(TC.state.cart.length && !window.confirm('Esto pone en la calculadora los niveles de tu ficha como «nivel actual». El carrito no se toca. ¿Seguir?')) return;
+  if(TC.state.cart.length && !(op && op.sinPreguntar) && !window.confirm('Esto pone en la calculadora los niveles de tu ficha como «nivel actual». El carrito no se toca. ¿Seguir?')) return;
   ATTRS.forEach(a=>{ const v=Math.min(8,num(ficha.attrs[a])); TC.state.statsBase[a]=v; TC.state.statsTarget[a]=Math.min(v+1,8); });
   Object.keys(ficha.skills).forEach(s=>{ const k=SK_BACK[s]||s; if(k in TC.state.skillsBase){ const v=Math.min(5,num(ficha.skills[s])); TC.state.skillsBase[k]=v; TC.state.skillsTarget[k]=Math.min(v+1,5); } });
   ADVS.forEach(a=>{ if(a in TC.state.ventBase){ const v=Math.min(3,num(ficha.adv[a])); TC.state.ventBase[a]=v; TC.state.ventTarget[a]=Math.min(v+1,3); } });
@@ -1672,7 +1673,7 @@ window.pamFicha = {
   /* 2.3.0 · «Llevar a PAM» (Registro de Canjes): suma a la ficha lo de una petición aprobada → { hechos, manual } */
   aplicarCanje: cambios => aplicarCanje(cambios),
   /* canjes (Mi PJ): poner la ficha en la Tabla de Canjes, como el botón «Llevar a la calculadora» */
-  llevarCalculadora: () => llevarCalculadora(),
+  llevarCalculadora: op => llevarCalculadora(op),
   /* canjes (Mi PJ): el código del foro actualizado en modo «Personalizada» (null si la ficha no lo tiene guardado) */
   codigoPersonal: () => { const P = plantillaDe(ficha); if (P.modo !== 'personal' || !P.codigo) return null;
     const r = actualizarCodigo(P.codigo, P.base || ficha, ficha);
