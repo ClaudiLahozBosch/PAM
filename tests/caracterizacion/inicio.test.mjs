@@ -63,13 +63,13 @@ test('8e: «Datos del foro → PAM» abre la misma ventana con lo que manda el f
     assert.equal(respuestas[0][0], respuestas[1][0], 'contesta lo mismo (pamForoOk y el tema)');
     const dlg = w => d(w).getElementById('foroDlg');
     assert.ok(dlg(a.w), 'abre la ventana');
-    // 2.5.2 (N13): lo mismo que antes y, además, la casilla 4 «llevar la ficha a la calculadora»
-    const c4 = d(a.w).getElementById('fdC');
-    assert.ok(c4 && c4.checked, 'la casilla 4, marcada');
-    assert.match(c4.closest('.fd-sec').textContent, /4\. Tabla de Canjes · llevar la ficha a la calculadora/);
-    assert.doesNotMatch(c4.closest('.fd-sec').textContent, /carrito/, 'con el carrito vacío no lo nombra');
-    const sinC4 = dlg(a.w).cloneNode(true); sinC4.querySelector('#fdC').closest('.fd-sec').remove();
-    igual(sinC4.outerHTML.replace(/\n\s*\n/g, '\n'), dlg(b.w).outerHTML.replace(/\n\s*\n/g, '\n'), 'la ventana (sin la casilla 4)');
+    // 2.5.3: lo mismo que antes y, además, la nota de la sección 1 sobre la calculadora (con el carrito vacío, sin aviso)
+    assert.equal(d(a.w).getElementById('fdC'), null, 'ya no hay casilla 4');
+    const nota = d(a.w).querySelector('#foroDlg .fd-calc');
+    assert.ok(nota && !nota.classList.contains('warn'));
+    assert.match(nota.textContent, /Los niveles de la ficha pasan a la calculadora de «Mortimer Gaunt» como «nivel actual»/);
+    const sinNota = dlg(a.w).cloneNode(true); sinNota.querySelector('.fd-calc').remove();
+    igual(sinNota.outerHTML.replace(/\n\s*\n/g, '\n'), dlg(b.w).outerHTML.replace(/\n\s*\n/g, '\n'), 'la ventana (sin la nota de la calculadora)');
     // de otro sitio no acepta nada, y el PAM de verdad (2.0.0) tampoco del foro de pruebas
     const ignorado = [];
     a.w.dispatchEvent(new a.w.MessageEvent('message', { data: { pamForo: 1, data: { ...datos, leido: 'prueba' } }, origin: 'https://test-forito.foroactivo.com', source: { postMessage: m => ignorado.push(m) } }));
@@ -79,7 +79,7 @@ test('8e: «Datos del foro → PAM» abre la misma ventana con lo que manda el f
   } finally { cerrar(a, b); }
 });
 
-test('2.5.2 (N13): «Llevar a la calculadora» es una casilla de la ventana, sin el confirm() del navegador', async () => {
+test('2.5.2 (N13) y 2.5.3: la ficha va a la calculadora sin confirm(); con canjes en el carrito no se toca y se avisa', async () => {
   const a = await abrir('archivos', { antes });
   try {
     const w = a.w;
@@ -90,24 +90,29 @@ test('2.5.2 (N13): «Llevar a la calculadora» es una casilla de la ventana, sin
     mandar('cero'); d(w).getElementById('fdOk').click(); await new Promise(r => w.setTimeout(r, 400));
     assert.equal(w.pamFicha.activo().nombre, 'Mortimer Gaunt');
     const llamadas = []; const original = w.pamFicha.llevarCalculadora; w.pamFicha.llevarCalculadora = op => { llamadas.push(op); return original(op); };
-    // con algo en su carrito: lo avisa la casilla
-    w.pamTabla.state.cart.push({ cat: 'ESTADÍSTICAS', line: 'Vigor: 1 → 2', cost: 100, meta: { kind: 'stat', name: 'Vigor', from: 1, to: 2 } });
+    // carrito vacío: se lleva sola, sin preguntar ni avisar
     mandar('uno');
-    assert.match(d(w).getElementById('fdC').closest('.fd-sec').textContent, /Tenés 1 cosa en el carrito de «Mortimer Gaunt»: el carrito no se toca\./);
-    // sin importar la ficha, la casilla 4 no se puede marcar
-    const f = d(w).getElementById('fdF'); f.checked = false; f.dispatchEvent(new w.Event('change'));
-    assert.equal(d(w).getElementById('fdC').disabled, true); assert.equal(d(w).getElementById('fdC').checked, false);
-    f.checked = true; f.dispatchEvent(new w.Event('change')); d(w).getElementById('fdC').checked = true;
-    d(w).getElementById('fdOk').click();
-    await new Promise(r => w.setTimeout(r, 400));
+    assert.equal(d(w).getElementById('fdC'), null, 'sin casilla 4');
+    assert.doesNotMatch(d(w).querySelector('#foroDlg .fd-calc').textContent, /carrito/);
+    d(w).getElementById('fdOk').click(); await new Promise(r => w.setTimeout(r, 400));
     assert.deepEqual(llamadas, [{ sinPreguntar: true }], 'se lleva a la calculadora sin preguntar');
-    assert.equal(confirmados, 0, 'sin confirm()');
+    // con algo en su carrito: aviso visible y la calculadora no se toca
+    w.pamTabla.state.cart.push({ cat: 'ESTADÍSTICAS', line: 'Vigor: 1 → 2', cost: 100, meta: { kind: 'stat', name: 'Vigor', from: 1, to: 2 } });
+    mandar('dos');
+    const nota = d(w).querySelector('#foroDlg .fd-calc');
+    assert.ok(nota.classList.contains('warn'));
+    assert.match(nota.textContent, /El carrito de «Mortimer Gaunt» tiene 1 canje preparado sobre los niveles de antes: la calculadora no se toca\./);
+    d(w).getElementById('fdOk').click(); await new Promise(r => w.setTimeout(r, 400));
+    assert.equal(llamadas.length, 1, 'no se lleva');
     assert.equal(w.pamTabla.state.cart.length, 1, 'el carrito no se toca');
-    // desmarcada: no se lleva
-    mandar('dos'); d(w).getElementById('fdC').checked = false; d(w).getElementById('fdOk').click();
+    // sin importar la ficha tampoco se lleva nada
+    w.pamTabla.state.cart.length = 0;
+    mandar('tres'); d(w).getElementById('fdF').checked = false; d(w).getElementById('fdOk').click();
     await new Promise(r => w.setTimeout(r, 400));
     assert.equal(llamadas.length, 1);
+    assert.equal(confirmados, 0, 'sin confirm()');
     // el botón de Mi Ficha sigue preguntando, como siempre
+    w.pamTabla.state.cart.push({ cat: 'ESTADÍSTICAS', line: 'Vigor: 1 → 2', cost: 100, meta: { kind: 'stat', name: 'Vigor', from: 1, to: 2 } });
     w.pamFicha.llevarCalculadora(); assert.equal(confirmados, 1);
   } finally { cerrar(a); }
 });
@@ -125,7 +130,7 @@ test('2.5.3: cada personaje tiene su calculadora; importar a otro no toca la del
     // llega Mortimer del foro (no está en PAM): en la ventana, lo suyo (nada), no lo de Mark
     const datos = { cuenta: 'Mortimer Gaunt', leido: 'x', ficha: { codigo: MORTIMER, url: 'https://test-forito.foroactivo.com/t5-mortimer' }, boveda: { url: 'https://test-forito.foroactivo.com/t8-boveda', act: 1200, tot: 5000 } };
     w.dispatchEvent(new w.MessageEvent('message', { data: { pamForo: 1, data: datos }, origin: 'https://hp-avada-kedavra.foroactivo.com', source: { postMessage() {} } }));
-    assert.doesNotMatch(d(w).getElementById('fdC').closest('.fd-sec').textContent, /carrito/, 'el carrito de Mark no es el de Mortimer');
+    assert.doesNotMatch(d(w).getElementById('fdF').closest('.fd-sec').textContent, /carrito/, 'el carrito de Mark no es el de Mortimer');
     assert.match(d(w).getElementById('fdG').closest('.fd-sec').querySelector('tbody').textContent, /Grageas disponibles\s*0\s*1\.?200/, 'en PAM ahora: lo de Mortimer');
     d(w).getElementById('fdOk').click(); await espera(400);
     const mort = w.pamPjs.activa();

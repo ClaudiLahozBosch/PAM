@@ -6,6 +6,9 @@
 // Ahora se elige aquí, se avisa del carrito y no se pregunta nada más.
 // 2.5.3: cada personaje tiene su calculadora (js/paginas/canjes/Tabla.js): las grageas «En PAM ahora» y el carrito
 // que se nombran son los del personaje que llega del foro, no los del que estaba activo.
+// 2.5.3: fuera la casilla 4. Con una calculadora por personaje, importar la ficha lleva sus niveles a la calculadora de
+// ese personaje sin preguntar… salvo si su carrito tiene canjes: el carrito sube el «nivel actual» de lo que compra
+// (Tabla.js), así que pisarlo lo descuadraría. Entonces no se toca y se avisa en la sección 1.
 // Recibe la ventana: así las pruebas lo montan en una página de prueba junto al antiguo y comparan.
 /** @param {Window} w la ventana de PAM */
 export async function montar(w) {
@@ -50,12 +53,16 @@ function abrir(d){
   else if(pj && pj.activo) fichaTxt = `«${esc(pj.nombre)}» ya es el personaje activo de PAM: se reemplaza su ficha por la del foro.`;
   else if(pj) fichaTxt = `Se cambia al personaje «${esc(pj.nombre)}» y se reemplaza su ficha por la del foro.`;
   else fichaTxt = `«${esc(d.cuenta)}» no está en PAM: se crea el personaje con la ficha del foro (y con él su registro y su bóveda).`;
+  const quien = esc(pj ? pj.nombre : d.cuenta);
+  const calcTxt = !FI.codigo ? "" : nCarro
+    ? `<p class="fd-calc warn">⚠ El carrito de «${quien}» tiene ${nCarro===1?"1 canje preparado":nCarro+" canjes preparados"} sobre los niveles de antes: la calculadora no se toca. Cuando termines ese canje o vacíes el carrito, usá «Llevar a la calculadora» en Mi Ficha.</p>`
+    : `<p class="fd-calc">Los niveles de la ficha pasan a la calculadora de «${quien}» como «nivel actual», para que los canjes partan de ahí.</p>`;
   const est = FI.estado==="pendiente" ? `<span class="fd-badge warn">Pendiente de revisión</span>` : FI.estado==="revisada" ? `<span class="fd-badge ok">Revisada</span>` : "";
   const h = `<div class="fd-back" id="foroDlg" role="dialog" aria-modal="true" aria-labelledby="fdT"><div class="fd-box">
     <div class="fd-head"><h2 id="fdT">Datos del foro → PAM</h2><span>${esc(d.cuenta)}</span></div>
     <p class="fd-intro">Personaje «${esc(d.cuenta)}», leído del foro ${esc(hace(d.leido))}. Esto es lo que cambiaría en PAM; no se toca nada hasta que aceptes. Destildá lo que no quieras traer.</p>
     <label class="fd-sec"><div class="fd-st"><input type="checkbox" id="fdF" ${FI.codigo?"checked":"disabled"}><b>1. Mi Ficha · importar la ficha del foro</b>${est}</div>
-      <p>${fichaTxt}</p>${FI.codigo?`<small>Ficha: ${link(FI.url)} · ${fmtN(FI.codigo.length)} caracteres${FI.sello?` · último sello: ${esc(FI.sello.fecha)} (${esc(FI.sello.autor)})`:""}</small>`:""}</label>
+      <p>${fichaTxt}</p>${calcTxt}${FI.codigo?`<small>Ficha: ${link(FI.url)} · ${fmtN(FI.codigo.length)} caracteres${FI.sello?` · último sello: ${esc(FI.sello.fecha)} (${esc(FI.sello.autor)})`:""}</small>`:""}</label>
     <label class="fd-sec"><div class="fd-st"><input type="checkbox" id="fdG" ${B.act!=null?"checked":"disabled"}><b>2. Tabla de Canjes · grageas disponibles</b></div>
       <table><thead><tr><th>Campo</th><th>En PAM ahora</th><th>Del foro</th></tr></thead><tbody>${fila("Grageas disponibles", fmtN(disp), fmtN(B.act))}</tbody></table></label>
     <label class="fd-sec"><div class="fd-st"><input type="checkbox" id="fdB" ${B.url?"checked":"disabled"}><b>3. Bóveda de PAM · números y enlaces</b></div>
@@ -70,8 +77,6 @@ function abrir(d){
         ${fila("Enlace: último post", link(bAhora&&bAhora.l2), link(B.l2))}
         ${fila("Enlace: última corrección"+(B.revision?` (${B.revision.autor})`:""), link(bAhora&&bAhora.l3), link(B.l3))}
       </tbody></table>`:`<p>No encontré la bóveda de «${esc(d.cuenta)}» en el Panel de Bóvedas.</p>`}</label>
-    ${FI.codigo?`<label class="fd-sec"><div class="fd-st"><input type="checkbox" id="fdC" checked><b>4. Tabla de Canjes · llevar la ficha a la calculadora</b></div>
-      <p>Pone los niveles de la ficha importada como «nivel actual» en la calculadora, para que los canjes partan de ahí.${nCarro?` Tenés ${nCarro===1?"1 cosa":nCarro+" cosas"} en el carrito de «${esc(pj ? pj.nombre : d.cuenta)}»: el carrito no se toca.`:""}</p></label>`:""}
     <div class="fd-btns"><button class="fd-no" id="fdNo">Denegar</button><button class="fd-ok" id="fdOk">Aceptar</button></div>
   </div></div>`;
   const old=document.getElementById("foroDlg"); if(old) old.remove();
@@ -81,15 +86,15 @@ function abrir(d){
   document.getElementById("fdNo").onclick=cerrar;
   dlg.addEventListener("click", e=>{ if(e.target===dlg) cerrar(); });
   document.addEventListener("keydown", function k(e){ if(e.key==="Escape"){ cerrar(); document.removeEventListener("keydown",k); } });
-  /* 2.5.2 (N13): la calculadora sale de la ficha importada; sin importarla, no hay nada que llevar */
-  const fdC=document.getElementById("fdC");
-  if(fdC){ document.getElementById("fdF").addEventListener("change", e=>{ fdC.disabled=!e.target.checked; if(!e.target.checked) fdC.checked=false; }); }
   document.getElementById("fdOk").onclick=()=>{
     const hechos=[]; const fueFicha = document.getElementById("fdF").checked && !!FI.codigo;
-    const llevar = fueFicha && !!fdC && fdC.checked;
+    let llevar = false;
     try{
       let id = pj && pj.id;
-      if(document.getElementById("fdF").checked && FI.codigo){ const r=F.importar(FI.codigo, d.cuenta); id=r.id; hechos.push("ficha ("+r.resumen+")"); }
+      if(document.getElementById("fdF").checked && FI.codigo){ const r=F.importar(FI.codigo, d.cuenta); id=r.id; hechos.push("ficha ("+r.resumen+")");
+        /* 2.5.3: ya es su calculadora; con canjes en su carrito, no se toca (se avisa en la sección 1) */
+        let n = 0; try{ n = (TCj && TCj.enCarrito) ? TCj.enCarrito(id) : 0; }catch(_){}
+        llevar = !n; }
       if(!id && (document.getElementById("fdB").checked)) id = F.asegurar(d.cuenta);
       if(document.getElementById("fdG").checked && B.act!=null){ const i=document.getElementById("inpDisponibles"); i.value=B.act; i.dispatchEvent(new Event("input",{bubbles:true}));
         if(B.pla!=null){ const ip=document.getElementById("inpPL"); if(ip){ ip.value=B.pla; ip.dispatchEvent(new Event("input",{bubbles:true})); } }

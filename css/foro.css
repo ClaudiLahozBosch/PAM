@@ -10,6 +10,8 @@
 .fd-st{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .fd-st input{width:18px;height:18px;accent-color:var(--gold)}
 .fd-sec p{margin:8px 0 4px;font-size:.9rem}
+.fd-sec .fd-calc{font-size:.85rem;opacity:.9}
+.fd-sec .fd-calc.warn{color:var(--gold-bright);opacity:1}
 .fd-sec small{color:var(--parchment-dim)}
 .fd-sec a{color:var(--gold-bright)}
 .fd-sec table{width:100%;border-collapse:collapse;margin-top:8px;font-size:.88rem}
