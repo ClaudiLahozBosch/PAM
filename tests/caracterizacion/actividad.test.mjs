@@ -21,6 +21,13 @@ const deps = { sistema, compendio, lector: new LectorFicha(sistema, compendio), 
 const VIEJO = readFileSync(new URL('../legado/pam-mi-pj.user.js', import.meta.url), 'utf8');
 const CUENTA = { id: 5203, nombre: 'Irvin Giles' };
 const FORO = 'https://hp-avada-kedavra.foroactivo.com';
+// El reloj, parado en el martes 3/11/2026 a las 12:00 (cuando se escribieron estas pruebas). El foro inventado tiene
+// fechas fijas (finales de octubre y principios de noviembre): con la fecha de verdad, pasadas unas semanas, los roles
+// envejecen, los oficiales dejan de estar «en curso» y estas pruebas fallaban sin que el código cambiara.
+// Se para en PAM (el Date de Node) y en las ventanas de jsdom donde corre el Mi PJ antiguo (cada una tiene el suyo).
+const AHORA = new Date(2026, 10, 3, 12).getTime();
+const relojParado = D => class extends D { constructor(...a) { if (a.length) super(...a); else super(AHORA); } static now() { return AHORA; } };
+globalThis.Date = relojParado(Date);
 const PAGINAS = foroDePrueba(new Date());
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const callar = async fn => { const w = console.warn; console.warn = () => {}; try { return await fn(); } finally { console.warn = w; } };
@@ -35,6 +42,7 @@ async function leidoPorElAntiguo() {
   w.GM_listValues = () => Object.keys(gm);
   w._userdata = { session_logged_in: 1, username: CUENTA.nombre, user_id: CUENTA.id };
   w.unsafeWindow = w;
+  w.Date = relojParado(w.Date);
   w.fetch = async url => { const html = PAGINAS[rutaDe(String(url))]; return { ok: html != null, status: html != null ? 200 : 404, url: String(url), text: async () => html ?? '', json: async () => ({}) }; };
   w.eval(VIEJO);
   for (let i = 0; i < 300 && !gm['mipj.' + CUENTA.id]; i++) await espera(20);
@@ -116,6 +124,7 @@ function pintarAntiguo(datos, ui, extra = {}) {
   w.GM_listValues = () => Object.keys(gm);
   w._userdata = { session_logged_in: 1, username: CUENTA.nombre, user_id: CUENTA.id };
   w.unsafeWindow = w;
+  w.Date = relojParado(w.Date);
   w.fetch = () => Promise.reject(new Error('sin red'));
   w.eval(VIEJO);
   const html = w.document.getElementById('mipj').innerHTML;
