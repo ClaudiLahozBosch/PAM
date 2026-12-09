@@ -86,11 +86,14 @@ test('2.5.2 (N13): «Llevar a la calculadora» es una casilla de la ventana, sin
     const datos = { cuenta: 'Mortimer Gaunt', leido: '2026-01-15T11:50:00.000Z', ficha: { codigo: MORTIMER, url: 'https://test-forito.foroactivo.com/t5-mortimer' }, boveda: {} };
     const mandar = leido => w.dispatchEvent(new w.MessageEvent('message', { data: { pamForo: 1, data: { ...datos, leido } }, origin: 'https://hp-avada-kedavra.foroactivo.com', source: { postMessage() {} } }));
     let confirmados = 0; w.confirm = () => { confirmados++; return true; };
+    // Mortimer ya está en PAM (la primera vez se crea con la ficha del foro)
+    mandar('cero'); d(w).getElementById('fdOk').click(); await new Promise(r => w.setTimeout(r, 400));
+    assert.equal(w.pamFicha.activo().nombre, 'Mortimer Gaunt');
     const llamadas = []; const original = w.pamFicha.llevarCalculadora; w.pamFicha.llevarCalculadora = op => { llamadas.push(op); return original(op); };
-    // con algo en el carrito: lo avisa la casilla
+    // con algo en su carrito: lo avisa la casilla
     w.pamTabla.state.cart.push({ cat: 'ESTADÍSTICAS', line: 'Vigor: 1 → 2', cost: 100, meta: { kind: 'stat', name: 'Vigor', from: 1, to: 2 } });
     mandar('uno');
-    assert.match(d(w).getElementById('fdC').closest('.fd-sec').textContent, /Tenés 1 cosa en el carrito: el carrito no se toca\./);
+    assert.match(d(w).getElementById('fdC').closest('.fd-sec').textContent, /Tenés 1 cosa en el carrito de «Mortimer Gaunt»: el carrito no se toca\./);
     // sin importar la ficha, la casilla 4 no se puede marcar
     const f = d(w).getElementById('fdF'); f.checked = false; f.dispatchEvent(new w.Event('change'));
     assert.equal(d(w).getElementById('fdC').disabled, true); assert.equal(d(w).getElementById('fdC').checked, false);
@@ -106,6 +109,40 @@ test('2.5.2 (N13): «Llevar a la calculadora» es una casilla de la ventana, sin
     assert.equal(llamadas.length, 1);
     // el botón de Mi Ficha sigue preguntando, como siempre
     w.pamFicha.llevarCalculadora(); assert.equal(confirmados, 1);
+  } finally { cerrar(a); }
+});
+
+test('2.5.3: cada personaje tiene su calculadora; importar a otro no toca la del que estaba', async () => {
+  const a = await abrir('archivos', { antes });
+  try {
+    const w = a.w, T = () => w.pamTabla.state;
+    const espera = ms => new Promise(r => w.setTimeout(r, ms));
+    const disp = v => { const i = d(w).getElementById('inpDisponibles'); i.value = v; i.dispatchEvent(new w.Event('input', { bubbles: true })); };
+    // Mark, el personaje activo, con algo en el carrito y 500 grageas
+    const mark = w.pamPjs.activa(); w.pamPjs.renombrar(mark, 'Mark Jordan');
+    T().cart.push({ id: 1, cat: 'ESTADÍSTICAS', line: 'Vigor: 1 → 2', cost: 100, meta: { kind: 'stat', name: 'Vigor', from: 1, to: 2 } });
+    disp(500);
+    // llega Mortimer del foro (no está en PAM): en la ventana, lo suyo (nada), no lo de Mark
+    const datos = { cuenta: 'Mortimer Gaunt', leido: 'x', ficha: { codigo: MORTIMER, url: 'https://test-forito.foroactivo.com/t5-mortimer' }, boveda: { url: 'https://test-forito.foroactivo.com/t8-boveda', act: 1200, tot: 5000 } };
+    w.dispatchEvent(new w.MessageEvent('message', { data: { pamForo: 1, data: datos }, origin: 'https://hp-avada-kedavra.foroactivo.com', source: { postMessage() {} } }));
+    assert.doesNotMatch(d(w).getElementById('fdC').closest('.fd-sec').textContent, /carrito/, 'el carrito de Mark no es el de Mortimer');
+    assert.match(d(w).getElementById('fdG').closest('.fd-sec').querySelector('tbody').textContent, /Grageas disponibles\s*0\s*1\.?200/, 'en PAM ahora: lo de Mortimer');
+    d(w).getElementById('fdOk').click(); await espera(400);
+    const mort = w.pamPjs.activa();
+    assert.notEqual(mort, mark);
+    assert.equal(T().cart.length, 0, 'Mortimer empieza con el carrito vacío');
+    assert.equal(T().disponibles, 1200, 'y con sus grageas');
+    assert.ok(T().statsBase.Vigor > 0, 'y con los niveles de su ficha');
+    // de vuelta a Mark: todo como estaba
+    w.pamPjs.cambiar(mark); await espera(50);
+    assert.equal(T().cart.length, 1); assert.equal(T().cart[0].line, 'Vigor: 1 → 2'); assert.equal(T().disponibles, 500);
+    // y otra vez a Mortimer
+    w.pamPjs.cambiar(mort); await espera(50);
+    assert.equal(T().cart.length, 0); assert.equal(T().disponibles, 1200);
+    // la de cada uno queda guardada (y viaja con la sesión: empieza por «grimorio.»)
+    assert.ok(w.localStorage.getItem('grimorio.canjes.pj.' + mark));
+    assert.equal(JSON.parse(w.localStorage.getItem('grimorio.canjes')).disponibles, 1200, '«grimorio.canjes» es la del activo');
+    assert.equal(w.pamCanjes.enCarrito(mark), 1); assert.equal(w.pamCanjes.disponibles(mark), 500);
   } finally { cerrar(a); }
 });
 

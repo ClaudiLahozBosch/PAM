@@ -4,6 +4,8 @@
 // 2.5.2 (N13): la casilla «4. Tabla de Canjes · llevar la ficha a la calculadora». Antes PAM pulsaba solo «Llevar a la
 // calculadora» después de importar (js/pam/CanjesPam.js) y, con algo en el carrito, salía un confirm() del navegador.
 // Ahora se elige aquí, se avisa del carrito y no se pregunta nada más.
+// 2.5.3: cada personaje tiene su calculadora (js/paginas/canjes/Tabla.js): las grageas «En PAM ahora» y el carrito
+// que se nombran son los del personaje que llega del foro, no los del que estaba activo.
 // Recibe la ventana: así las pruebas lo montan en una página de prueba junto al antiguo y comparan.
 /** @param {Window} w la ventana de PAM */
 export async function montar(w) {
@@ -34,10 +36,13 @@ function hace(iso){ const m=Math.round((Date.now()-new Date(iso))/60000); return
 function abrir(d){
   const F = window.pamFicha, RB = window.rrBoveda;
   const pj = F ? F.buscar(d.cuenta) : null;
-  const disp = Number((document.getElementById("inpDisponibles")||{}).value)||0;
+  /* 2.5.3: cada personaje tiene su calculadora: lo de «En PAM ahora» y el carrito son los del personaje que llega */
+  const TCj = window.pamCanjes;
+  let disp = Number((document.getElementById("inpDisponibles")||{}).value)||0;
+  try{ if(TCj && TCj.disponibles && pj) disp = TCj.disponibles(pj.id); else if(TCj && TCj.disponibles && !pj) disp = 0; }catch(_){}
   const bAhora = (pj && RB) ? RB.get(pj.id) : null;
   const B = d.boveda || {}, FI = d.ficha || {};
-  let nCarro = 0; try{ nCarro = (window.pamCanjes && window.pamCanjes.enCarrito) ? window.pamCanjes.enCarrito() : 0; }catch(_){} /* 2.5.2 (N13) */
+  let nCarro = 0; try{ nCarro = (TCj && TCj.enCarrito && pj) ? TCj.enCarrito(pj.id) : 0; }catch(_){} /* 2.5.2 (N13); 2.5.3: el de ese personaje */
   const fila = (l,a,b) => `<tr><td>${esc(l)}</td><td>${a}</td><td class="nv">${b}</td></tr>`;
   const link = u => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(FORO,"").slice(0,48))}</a>` : "—";
   let fichaTxt;
@@ -66,7 +71,7 @@ function abrir(d){
         ${fila("Enlace: última corrección"+(B.revision?` (${B.revision.autor})`:""), link(bAhora&&bAhora.l3), link(B.l3))}
       </tbody></table>`:`<p>No encontré la bóveda de «${esc(d.cuenta)}» en el Panel de Bóvedas.</p>`}</label>
     ${FI.codigo?`<label class="fd-sec"><div class="fd-st"><input type="checkbox" id="fdC" checked><b>4. Tabla de Canjes · llevar la ficha a la calculadora</b></div>
-      <p>Pone los niveles de la ficha importada como «nivel actual» en la calculadora, para que los canjes partan de ahí.${nCarro?` Tenés ${nCarro===1?"1 cosa":nCarro+" cosas"} en el carrito: el carrito no se toca.`:""}</p></label>`:""}
+      <p>Pone los niveles de la ficha importada como «nivel actual» en la calculadora, para que los canjes partan de ahí.${nCarro?` Tenés ${nCarro===1?"1 cosa":nCarro+" cosas"} en el carrito de «${esc(pj ? pj.nombre : d.cuenta)}»: el carrito no se toca.`:""}</p></label>`:""}
     <div class="fd-btns"><button class="fd-no" id="fdNo">Denegar</button><button class="fd-ok" id="fdOk">Aceptar</button></div>
   </div></div>`;
   const old=document.getElementById("foroDlg"); if(old) old.remove();
