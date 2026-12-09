@@ -1,6 +1,9 @@
 // @ts-nocheck
 // «Datos del foro → PAM» (lo que manda el Mi PJ antiguo y, ahora, el agente con «Enviar a PAM») (fase 8e): el mismo código que estaba en index.html (copia congelada en tests/legado/paginas/), como módulo.
 // Lo que cambia, marcado con «8e»: nada; solo es un módulo.
+// 2.5.2 (N13): la casilla «4. Tabla de Canjes · llevar la ficha a la calculadora». Antes PAM pulsaba solo «Llevar a la
+// calculadora» después de importar (js/pam/CanjesPam.js) y, con algo en el carrito, salía un confirm() del navegador.
+// Ahora se elige aquí, se avisa del carrito y no se pregunta nada más.
 // Recibe la ventana: así las pruebas lo montan en una página de prueba junto al antiguo y comparan.
 /** @param {Window} w la ventana de PAM */
 export async function montar(w) {
@@ -34,6 +37,7 @@ function abrir(d){
   const disp = Number((document.getElementById("inpDisponibles")||{}).value)||0;
   const bAhora = (pj && RB) ? RB.get(pj.id) : null;
   const B = d.boveda || {}, FI = d.ficha || {};
+  let nCarro = 0; try{ nCarro = (window.pamCanjes && window.pamCanjes.enCarrito) ? window.pamCanjes.enCarrito() : 0; }catch(_){} /* 2.5.2 (N13) */
   const fila = (l,a,b) => `<tr><td>${esc(l)}</td><td>${a}</td><td class="nv">${b}</td></tr>`;
   const link = u => u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u.replace(FORO,"").slice(0,48))}</a>` : "—";
   let fichaTxt;
@@ -61,6 +65,8 @@ function abrir(d){
         ${fila("Enlace: último post", link(bAhora&&bAhora.l2), link(B.l2))}
         ${fila("Enlace: última corrección"+(B.revision?` (${B.revision.autor})`:""), link(bAhora&&bAhora.l3), link(B.l3))}
       </tbody></table>`:`<p>No encontré la bóveda de «${esc(d.cuenta)}» en el Panel de Bóvedas.</p>`}</label>
+    ${FI.codigo?`<label class="fd-sec"><div class="fd-st"><input type="checkbox" id="fdC" checked><b>4. Tabla de Canjes · llevar la ficha a la calculadora</b></div>
+      <p>Pone los niveles de la ficha importada como «nivel actual» en la calculadora, para que los canjes partan de ahí.${nCarro?` Tenés ${nCarro===1?"1 cosa":nCarro+" cosas"} en el carrito: el carrito no se toca.`:""}</p></label>`:""}
     <div class="fd-btns"><button class="fd-no" id="fdNo">Denegar</button><button class="fd-ok" id="fdOk">Aceptar</button></div>
   </div></div>`;
   const old=document.getElementById("foroDlg"); if(old) old.remove();
@@ -70,8 +76,12 @@ function abrir(d){
   document.getElementById("fdNo").onclick=cerrar;
   dlg.addEventListener("click", e=>{ if(e.target===dlg) cerrar(); });
   document.addEventListener("keydown", function k(e){ if(e.key==="Escape"){ cerrar(); document.removeEventListener("keydown",k); } });
+  /* 2.5.2 (N13): la calculadora sale de la ficha importada; sin importarla, no hay nada que llevar */
+  const fdC=document.getElementById("fdC");
+  if(fdC){ document.getElementById("fdF").addEventListener("change", e=>{ fdC.disabled=!e.target.checked; if(!e.target.checked) fdC.checked=false; }); }
   document.getElementById("fdOk").onclick=()=>{
     const hechos=[]; const fueFicha = document.getElementById("fdF").checked && !!FI.codigo;
+    const llevar = fueFicha && !!fdC && fdC.checked;
     try{
       let id = pj && pj.id;
       if(document.getElementById("fdF").checked && FI.codigo){ const r=F.importar(FI.codigo, d.cuenta); id=r.id; hechos.push("ficha ("+r.resumen+")"); }
@@ -84,6 +94,7 @@ function abrir(d){
     }catch(err){ console.error(err); alert("Algo falló al aplicar los datos: "+err.message); }
     cerrar();
     if(hechos.length){ aviso(`Listo: se actualizó ${hechos.join(", ")} de ${d.cuenta}.`); if(window.showSection) window.showSection(fueFicha?"ficha":"boveda"); }
+    if(llevar && hechos.length) setTimeout(()=>{ try{ F.llevarCalculadora({sinPreguntar:true}); }catch(_){ /* PAM sin calculadora */ } }, 300);
   };
   document.getElementById("fdOk").focus();
 }

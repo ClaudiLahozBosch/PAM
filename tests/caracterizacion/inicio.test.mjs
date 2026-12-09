@@ -63,7 +63,13 @@ test('8e: «Datos del foro → PAM» abre la misma ventana con lo que manda el f
     assert.equal(respuestas[0][0], respuestas[1][0], 'contesta lo mismo (pamForoOk y el tema)');
     const dlg = w => d(w).getElementById('foroDlg');
     assert.ok(dlg(a.w), 'abre la ventana');
-    igual(dlg(a.w).outerHTML, dlg(b.w).outerHTML, 'la ventana');
+    // 2.5.2 (N13): lo mismo que antes y, además, la casilla 4 «llevar la ficha a la calculadora»
+    const c4 = d(a.w).getElementById('fdC');
+    assert.ok(c4 && c4.checked, 'la casilla 4, marcada');
+    assert.match(c4.closest('.fd-sec').textContent, /4\. Tabla de Canjes · llevar la ficha a la calculadora/);
+    assert.doesNotMatch(c4.closest('.fd-sec').textContent, /carrito/, 'con el carrito vacío no lo nombra');
+    const sinC4 = dlg(a.w).cloneNode(true); sinC4.querySelector('#fdC').closest('.fd-sec').remove();
+    igual(sinC4.outerHTML.replace(/\n\s*\n/g, '\n'), dlg(b.w).outerHTML.replace(/\n\s*\n/g, '\n'), 'la ventana (sin la casilla 4)');
     // de otro sitio no acepta nada, y el PAM de verdad (2.0.0) tampoco del foro de pruebas
     const ignorado = [];
     a.w.dispatchEvent(new a.w.MessageEvent('message', { data: { pamForo: 1, data: { ...datos, leido: 'prueba' } }, origin: 'https://test-forito.foroactivo.com', source: { postMessage: m => ignorado.push(m) } }));
@@ -71,6 +77,36 @@ test('8e: «Datos del foro → PAM» abre la misma ventana con lo que manda el f
     a.w.dispatchEvent(new a.w.MessageEvent('message', { data: { pamForo: 1, data: { ...datos, leido: 'otro' } }, origin: 'https://otro.ejemplo', source: null }));
     assert.equal(d(a.w).querySelectorAll('#foroDlg').length, 1);
   } finally { cerrar(a, b); }
+});
+
+test('2.5.2 (N13): «Llevar a la calculadora» es una casilla de la ventana, sin el confirm() del navegador', async () => {
+  const a = await abrir('archivos', { antes });
+  try {
+    const w = a.w;
+    const datos = { cuenta: 'Mortimer Gaunt', leido: '2026-01-15T11:50:00.000Z', ficha: { codigo: MORTIMER, url: 'https://test-forito.foroactivo.com/t5-mortimer' }, boveda: {} };
+    const mandar = leido => w.dispatchEvent(new w.MessageEvent('message', { data: { pamForo: 1, data: { ...datos, leido } }, origin: 'https://hp-avada-kedavra.foroactivo.com', source: { postMessage() {} } }));
+    let confirmados = 0; w.confirm = () => { confirmados++; return true; };
+    const llamadas = []; const original = w.pamFicha.llevarCalculadora; w.pamFicha.llevarCalculadora = op => { llamadas.push(op); return original(op); };
+    // con algo en el carrito: lo avisa la casilla
+    w.pamTabla.state.cart.push({ cat: 'ESTADÍSTICAS', line: 'Vigor: 1 → 2', cost: 100, meta: { kind: 'stat', name: 'Vigor', from: 1, to: 2 } });
+    mandar('uno');
+    assert.match(d(w).getElementById('fdC').closest('.fd-sec').textContent, /Tenés 1 cosa en el carrito: el carrito no se toca\./);
+    // sin importar la ficha, la casilla 4 no se puede marcar
+    const f = d(w).getElementById('fdF'); f.checked = false; f.dispatchEvent(new w.Event('change'));
+    assert.equal(d(w).getElementById('fdC').disabled, true); assert.equal(d(w).getElementById('fdC').checked, false);
+    f.checked = true; f.dispatchEvent(new w.Event('change')); d(w).getElementById('fdC').checked = true;
+    d(w).getElementById('fdOk').click();
+    await new Promise(r => w.setTimeout(r, 400));
+    assert.deepEqual(llamadas, [{ sinPreguntar: true }], 'se lleva a la calculadora sin preguntar');
+    assert.equal(confirmados, 0, 'sin confirm()');
+    assert.equal(w.pamTabla.state.cart.length, 1, 'el carrito no se toca');
+    // desmarcada: no se lleva
+    mandar('dos'); d(w).getElementById('fdC').checked = false; d(w).getElementById('fdOk').click();
+    await new Promise(r => w.setTimeout(r, 400));
+    assert.equal(llamadas.length, 1);
+    // el botón de Mi Ficha sigue preguntando, como siempre
+    w.pamFicha.llevarCalculadora(); assert.equal(confirmados, 1);
+  } finally { cerrar(a); }
 });
 
 test('8e: ya no queda ninguna página antigua: todas son módulos y guardan con el almacén', () => {

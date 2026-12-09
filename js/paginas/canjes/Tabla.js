@@ -84,7 +84,9 @@ function guardarCanjes(){ almacen.guardar(K_CANJES, state); } /* 8d: con el alma
 w.addEventListener("pagehide", guardarCanjes);
 document.addEventListener("visibilitychange", ()=>{ if(document.visibilityState==="hidden") guardarCanjes(); });
 /* R08: al cerrar un canje en PAM (Mi PJ), lo comprado ya está en la ficha: el carrito y las armas quedan vacíos */
-window.pamCanjes = { vaciarCarrito(){ state.cart = []; state.armas = [newArma(1)]; renderAll(); } };
+window.pamCanjes = { vaciarCarrito(){ state.cart = []; state.armas = [newArma(1)]; renderAll(); },
+  /* 2.5.2 (N13): cuántas cosas hay en el carrito, para avisarlo en «Datos del foro → PAM» */
+  enCarrito(){ return state.cart.length; } };
 const ui =(k,def)=>{ if(!(k in state.ui)) state.ui[k]=def; return state.ui[k]; };
 
 function addToCart(cat, line, cost, pl=0, key=null, meta={}){
