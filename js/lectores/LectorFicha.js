@@ -97,7 +97,7 @@ export class LectorFicha {
 
     const f = new Ficha({
       partes: partes.map((p, i) => new ParteFicha({ post: p.post ?? 0, orden: i, bbcode: p.bbcode })),
-      atributos: Object.fromEntries(S.atributos.map(a => [a, 1])),
+      atributos: Object.fromEntries(S.atributos.map(a => [a, 0])), // 2.5.3: lo que no está en la ficha es 0 (el Atributo al 1 ya cuesta 250 grageas)
       habilidades: Object.fromEntries(S.listaHabilidades.filter(h => !h.multiple).map(h => [h.nombre, 0])),
       ventajas: Object.fromEntries(S.datos.ventajas.map(v => [v.nombre, 0])),
       especializaciones: Object.fromEntries(S.especializaciones.map(r => [r, 0]))

@@ -8,7 +8,7 @@ import { ETAPAS, ESP_RAMAS, IDIOMA_NIV, VINC } from './datos.js?v=2.5.3';
 export { ETAPAS, ESP_RAMAS, IDIOMA_NIV, VINC };
 export function emptyFicha(){
   const skills = {}; ALL_SKILLS.forEach(s=>{ if(s!==ART) skills[s]=0; });
-  const attrs = {}; ATTRS.forEach(a=>attrs[a]=1);
+  const attrs = {}; ATTRS.forEach(a=>attrs[a]=0); /* 2.5.3: un PJ nuevo empieza con los Atributos a 0, como la calculadora (el 1 ya cuesta 250 grageas) */
   const adv = {}; ADVS.forEach(a=>adv[a]=0);
   const esp = {}; ESP_RAMAS.forEach(r=>esp[r]=0);
   return {nombre:'', attrs, skills, artes:[], bgs:[], adv, jobState:{},

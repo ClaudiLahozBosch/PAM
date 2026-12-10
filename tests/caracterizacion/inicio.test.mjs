@@ -151,6 +151,23 @@ test('2.5.3: cada personaje tiene su calculadora; importar a otro no toca la del
   } finally { cerrar(a); }
 });
 
+test('2.5.3: un PJ nuevo con la ficha sin rellenar llega con los Atributos a 0, no a 1', async () => {
+  const a = await abrir('archivos', { antes });
+  try {
+    const w = a.w, T = () => w.pamTabla.state;
+    // la plantilla del foro tal cual: las etiquetas, sin números
+    const plantilla = ['[b]DATOS[/b]', '▋ Nombre y Apellido: Nadie Todavía', '[b]CARACT.[/b]', '▋ Atributos: (Límites: Cuatro al 4)',
+      '→ Vigor: ', '→ Destreza: ', '→ Carisma: ', '→ Voluntad: ', '→ Percepción: ', '→ Inteligencia: ', '→ Poder: ', '▋ Habilidades:'].join('\n');
+    const datos = { cuenta: 'Nadie Todavía', leido: 'x', ficha: { codigo: plantilla, url: 'https://test-forito.foroactivo.com/t9-nadie' }, boveda: {} };
+    w.dispatchEvent(new w.MessageEvent('message', { data: { pamForo: 1, data: datos }, origin: 'https://hp-avada-kedavra.foroactivo.com', source: { postMessage() {} } }));
+    d(w).getElementById('fdOk').click(); await new Promise(r => w.setTimeout(r, 400));
+    assert.equal(w.pamFicha.activo().nombre, 'Nadie Todavía');
+    assert.ok(Object.values(T().statsBase).every(v => v === 0), 'la calculadora: ' + JSON.stringify(T().statsBase));
+    // y un PJ nuevo de Mi Ficha, sin importar nada, también
+    d(w).querySelectorAll('[data-at]').forEach(i => assert.equal(i.value, '0', i.dataset.at));
+  } finally { cerrar(a); }
+});
+
 test('8e: ya no queda ninguna página antigua: todas son módulos y guardan con el almacén', () => {
   for (const f of ['portada.js', 'temas.js', 'foroAntiguo.js']) assert.doesNotMatch(readFileSync(path.join(RAIZ, 'js/paginas/inicio', f), 'utf8'), /localStorage/, f);
 });

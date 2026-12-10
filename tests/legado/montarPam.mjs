@@ -20,7 +20,20 @@ export const LEGADO = {
 };
 /** Las páginas nuevas, que el PAM antiguo no tenía (no hay nada con qué compararlas): «Configurar Mi PJ» (2.2.0). */
 export const NUEVAS = ['configurar-mipj'];
-const codigoPagina = p => { if (!LEGADO[p] || !MODULOS[p]) throw new Error('página sin copia antigua: ' + p); return leer(LEGADO[p]); };
+/**
+ * Los arreglos que cambian a propósito lo que hacía el PAM antiguo: se aplican también a su copia, para seguir
+ * comparando todo lo demás. 2.5.3: un PJ nuevo empieza con los Atributos a 0, no a 1 (el Atributo al 1 ya cuesta
+ * 250 grageas, y la Tabla de Canjes ya empezaba en 0).
+ */
+const ARREGLOS = {
+  revisor: [['ATTRS.forEach(a=>attrs[a]=1);', 'ATTRS.forEach(a=>attrs[a]=0);']]
+};
+const codigoPagina = p => {
+  if (!LEGADO[p] || !MODULOS[p]) throw new Error('página sin copia antigua: ' + p);
+  let s = leer(LEGADO[p]);
+  for (const [de, a] of ARREGLOS[p] || []) { if (s.split(de).length !== 2) throw new Error(`arreglo de «${p}»: no encuentro una sola vez ${de}`); s = s.replace(de, () => a); }
+  return s;
+};
 
 let cache = null;
 
