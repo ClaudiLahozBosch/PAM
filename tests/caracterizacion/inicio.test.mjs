@@ -151,7 +151,7 @@ test('2.5.3: cada personaje tiene su calculadora; importar a otro no toca la del
   } finally { cerrar(a); }
 });
 
-test('2.5.3: un PJ nuevo con la ficha sin rellenar llega con los Atributos a 0, no a 1', async () => {
+test('2.5.4: un PJ nuevo con la ficha sin rellenar llega con los Atributos a 0, no a 1', async () => {
   const a = await abrir('archivos', { antes });
   try {
     const w = a.w, T = () => w.pamTabla.state;

@@ -44,7 +44,7 @@ test('ficha en cinco partes (Irvin): lo mismo que el antiguo y además los trasf
   const a = antiguo(IRVIN), n = limpio(E.leerFicha(IRVIN));
   const { bgs: bA, ...restoA } = a.ficha, { bgs: bN, ...restoN } = n.ficha;
   assert.deepEqual(restoN, restoA);
-  // 2.5.3: los Atributos que la ficha no pone son 0, no 1 (Irvin solo pone Vigor, Destreza e Inteligencia;
+  // 2.5.4: los Atributos que la ficha no pone son 0, no 1 (Irvin solo pone Vigor, Destreza e Inteligencia;
   // el lector antiguo también, con el arreglo de tests/legado/montarPam.mjs)
   assert.deepEqual(restoN.attrs, { Vigor: 2, Destreza: 3, Carisma: 0, Voluntad: 0, 'Percepción': 0, Inteligencia: 4, Poder: 0 });
   assert.equal(bA.length, 0, 'el antiguo no veía ninguno');

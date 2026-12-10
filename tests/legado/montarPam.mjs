@@ -22,7 +22,7 @@ export const LEGADO = {
 export const NUEVAS = ['configurar-mipj'];
 /**
  * Los arreglos que cambian a propósito lo que hacía el PAM antiguo: se aplican también a su copia, para seguir
- * comparando todo lo demás. 2.5.3: un PJ nuevo empieza con los Atributos a 0, no a 1 (el Atributo al 1 ya cuesta
+ * comparando todo lo demás. 2.5.4: un PJ nuevo empieza con los Atributos a 0, no a 1 (el Atributo al 1 ya cuesta
  * 250 grageas, y la Tabla de Canjes ya empezaba en 0).
  */
 const ARREGLOS = {
