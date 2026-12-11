@@ -1,6 +1,6 @@
 // @ts-check
-import { Ficha } from './Ficha.js?v=2.5.3';
-import { Boveda } from './Boveda.js?v=2.5.3';
+import { Ficha } from './Ficha.js?v=2.5.4';
+import { Boveda } from './Boveda.js?v=2.5.4';
 
 /**
  * Un personaje del jugador.

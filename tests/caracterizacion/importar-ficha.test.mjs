@@ -44,6 +44,9 @@ test('ficha en cinco partes (Irvin): lo mismo que el antiguo y además los trasf
   const a = antiguo(IRVIN), n = limpio(E.leerFicha(IRVIN));
   const { bgs: bA, ...restoA } = a.ficha, { bgs: bN, ...restoN } = n.ficha;
   assert.deepEqual(restoN, restoA);
+  // 2.5.4: los Atributos que la ficha no pone son 0, no 1 (Irvin solo pone Vigor, Destreza e Inteligencia;
+  // el lector antiguo también, con el arreglo de tests/legado/montarPam.mjs)
+  assert.deepEqual(restoN.attrs, { Vigor: 2, Destreza: 3, Carisma: 0, Voluntad: 0, 'Percepción': 0, Inteligencia: 4, Poder: 0 });
   assert.equal(bA.length, 0, 'el antiguo no veía ninguno');
   assert.equal(bN.length, 6);
   assert.deepEqual(bN[0], { t: 'Biblioteca', c: 'Arcanismo', e: '', v: 5, nota: '' }, '«Biblioteca V: Arcanismo.»');
@@ -69,4 +72,21 @@ test('PAM importa la ficha con el lector nuevo y, si falla o no está, con el an
       assert.match(w.pamFicha.importar(IRVIN, 'Irvin Giles').resumen, /0 trasfondos/, 'el antiguo');
     }
   } finally { console.warn = aviso; }
+});
+
+test('2.5.4: la plantilla del foro sin rellenar: el «Aquí» de muestra no es un talento, ni un título, ni nada', () => {
+  // como la ficha de un PJ recién creado: los apartados de MAGIA y OTROS con el «Aquí» que trae la plantilla
+  const apartados = ['HECHIZOS', 'POCIONES', 'RITUALES', 'OBJETOS/ARMAS', 'QUIDDITCH'].map(s => `[spoiler=${s}]Aquí[/spoiler]`).join('\n');
+  const otros = ['RAZA', 'IDIOMAS', 'TRASFONDOS', 'VENTAJAS', 'ESPECIALIZACIONES', 'TALENTOS', 'TÍTULOS ACADÉMICOS'].map(s => `[spoiler=${s}]Aquí[/spoiler]`).join('\n');
+  const plantilla = ['[b]DATOS[/b]', '▋ Nombre y Apellido: Nadie Todavía', '[b]CARACT.[/b]', '▋ Atributos: (Límites: ____)',
+    '→ Vigor:', '→ Destreza:', '→ Carisma:', '→ Voluntad:', '→ Percepción:', '→ Inteligencia:', '→ Poder:', '▋ Habilidades:', 'VIGOR:', 'PODER:',
+    '▋ Puntos de Destino: 1', '[b]MAGIA[/b]', apartados, '[b]OTROS[/b]', otros].join('\n');
+  const { ficha: f } = limpio(E.leerFicha(plantilla));
+  assert.deepEqual(f.talentos, [], 'sin el talento «Aquí»');
+  assert.deepEqual([f.titulos, f.idiomas, f.arcanos, f.bgs, f.vinculos], ['', [], [], [], []]);
+  assert.ok(Object.values(f.attrs).every(v => v === 0), JSON.stringify(f.attrs));
+  assert.equal(f.d.raza, 'Humana');
+  // y un «Aquí» dentro de una frase sigue siendo texto
+  const conFrase = limpio(E.leerFicha(plantilla.replace('[spoiler=TALENTOS]Aquí[/spoiler]', '[spoiler=TALENTOS]Ambidiestro (aquí lo explico)[/spoiler]'))).ficha;
+  assert.deepEqual(conFrase.talentos.map(t => t.n), ['Ambidiestro']);
 });

@@ -6,10 +6,10 @@
 //     Compendio por id;
 //   · los trasfondos con el lector nuevo, teniendo en cuenta los encabezados (F02);
 //   · lo que parece un trasfondo pero no se entiende se guarda para revisar, no se pierde (regla 3).
-import { norm, num } from '../core/texto.js?v=2.5.3';
-import { Ficha, ParteFicha, EntradaDesconocida } from '../modelos/Ficha.js?v=2.5.3';
-import { Arcano } from '../modelos/Arcano.js?v=2.5.3';
-import { LectorTrasfondo } from './LectorTrasfondo.js?v=2.5.3';
+import { norm, num } from '../core/texto.js?v=2.5.4';
+import { Ficha, ParteFicha, EntradaDesconocida } from '../modelos/Ficha.js?v=2.5.4';
+import { Arcano } from '../modelos/Arcano.js?v=2.5.4';
+import { LectorTrasfondo } from './LectorTrasfondo.js?v=2.5.4';
 
 /** Texto de un mensaje sin HTML ni BBCode, una línea por línea de la ficha (como cleanForo). */
 export function limpiarForo(raw) {
@@ -22,7 +22,9 @@ export function limpiarForo(raw) {
   t = t.replace(/\[spoiler=\s*(?:▋\s*)?([^\]]*)\]/gi, '\n$1\n').replace(/\[\/spoiler\]/gi, '\n');
   t = t.replace(/\[\/?(?:color|b|i|u|s|url|center|left|right|justify|size|font|spoiler|hide|quote|code|strike|sub|sup|table|tr|td|list|\*|flash|youtube|scroll|updown|blur|fade|rand|roll)(?:=[^\]]*)?\]/gi, '');
   t = t.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-  return t.split('\n').map(l => l.replace(/[ \t ]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n');
+  // 2.5.4: la plantilla del foro trae «Aquí» de muestra dentro de cada apartado vacío ([spoiler=TALENTOS]Aquí[/spoiler]):
+  // una línea que solo dice eso no es contenido (se leía como un talento, un título…). Se vacía, sin quitarla.
+  return t.split('\n').map(l => l.replace(/[ \t ]+/g, ' ').trim()).map(l => /^aqu[ií][.…!]*$/i.test(l) ? '' : l).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
 const LBL = {
@@ -97,7 +99,7 @@ export class LectorFicha {
 
     const f = new Ficha({
       partes: partes.map((p, i) => new ParteFicha({ post: p.post ?? 0, orden: i, bbcode: p.bbcode })),
-      atributos: Object.fromEntries(S.atributos.map(a => [a, 1])),
+      atributos: Object.fromEntries(S.atributos.map(a => [a, 0])), // 2.5.4: lo que no está en la ficha es 0 (el Atributo al 1 ya cuesta 250 grageas)
       habilidades: Object.fromEntries(S.listaHabilidades.filter(h => !h.multiple).map(h => [h.nombre, 0])),
       ventajas: Object.fromEntries(S.datos.ventajas.map(v => [v.nombre, 0])),
       especializaciones: Object.fromEntries(S.especializaciones.map(r => [r, 0]))
