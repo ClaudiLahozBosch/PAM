@@ -22,7 +22,9 @@ export function limpiarForo(raw) {
   t = t.replace(/\[spoiler=\s*(?:▋\s*)?([^\]]*)\]/gi, '\n$1\n').replace(/\[\/spoiler\]/gi, '\n');
   t = t.replace(/\[\/?(?:color|b|i|u|s|url|center|left|right|justify|size|font|spoiler|hide|quote|code|strike|sub|sup|table|tr|td|list|\*|flash|youtube|scroll|updown|blur|fade|rand|roll)(?:=[^\]]*)?\]/gi, '');
   t = t.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-  return t.split('\n').map(l => l.replace(/[ \t ]+/g, ' ').trim()).join('\n').replace(/\n{3,}/g, '\n\n');
+  // 2.5.4: la plantilla del foro trae «Aquí» de muestra dentro de cada apartado vacío ([spoiler=TALENTOS]Aquí[/spoiler]):
+  // una línea que solo dice eso no es contenido (se leía como un talento, un título…). Se vacía, sin quitarla.
+  return t.split('\n').map(l => l.replace(/[ \t ]+/g, ' ').trim()).map(l => /^aqu[ií][.…!]*$/i.test(l) ? '' : l).join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
 const LBL = {
