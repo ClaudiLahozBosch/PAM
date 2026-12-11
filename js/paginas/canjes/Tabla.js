@@ -139,7 +139,13 @@ function fusionarSubida(kind, name, desde){
   return prev.meta.from;
 }
 /* N04: el carrito, siempre en el mismo orden: por categoría y, dentro, alfabético (los arcanos, por tipo y nivel y después alfabético) */
-const ordenAlfabetico = (x,y)=> x.line.localeCompare(y.line, "es", {sensitivity:"base", numeric:true});
+/* 2.5.5: dos subidas de lo mismo (mismo meta.kind y meta.name), de menor a mayor nivel de partida: por el texto,
+   «Arte (Canto): Novato → Competente» salía antes que «Arte (Canto): Sin nivel → Novato». Todo lo demás, por el texto,
+   como antes (las líneas de lo mismo empiezan igual, así que ya quedaban juntas). */
+const textoEs = (a,b)=> a.localeCompare(b, "es", {sensitivity:"base", numeric:true});
+const subidasDeLoMismo = (x,y)=> x.meta && y.meta && x.meta.kind && x.meta.kind===y.meta.kind && x.meta.name!=null && x.meta.name===y.meta.name
+  && typeof x.meta.from==="number" && typeof y.meta.from==="number";
+const ordenAlfabetico = (x,y)=> (subidasDeLoMismo(x,y) && x.meta.from - y.meta.from) || textoEs(x.line, y.line);
 function itemsOrdenados(cat){
   const items = state.cart.filter(i=>i.cat===cat).slice();
   if(cat==="ARCANOS"){
