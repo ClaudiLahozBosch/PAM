@@ -181,6 +181,12 @@ export class EditorFicha {
     for (const t of actual.titulos.filter(x => x.trim() && !despues.titulos.map(norm).includes(norm(x))))
       if (!intentar(`Quitado: título ${t}`, this.#lineasCon(textos, l => normLinea(l) === normLinea(t)).map(([post, n]) => tx => this.#quitarIndice(tx, post, n)), r => ({ ...r, titulos: quitar1(r.titulos, norm(t)) }))) manual.push(`Título «${t}»: quítalo a mano`);
 
+    // ---------- 4b. 2.5.5: el «Aquí» de muestra de la plantilla, fuera de los desplegables que ya tienen algo ----------
+    for (const post of orden) {
+      const tx = textos.get(post) ?? '', antesTx = antes.partes.find(p => p.post === post)?.bbcode ?? '';
+      if (tx !== antesTx) textos.set(post, sinAquiDeMuestra(tx));
+    }
+
     // ---------- 5. lo que no se pudo comprobar ----------
     const fin = resumen(actual), quiero = resumen(despues);
     for (const k of ['atributos', 'habilidades', 'pd', 'nombre']) if (JSON.stringify(fin[k]) !== JSON.stringify(quiero[k]) && !manual.some(m => m.startsWith(k))) manual.push(`${k}: no quedó como debía; revísalo`);
@@ -447,8 +453,9 @@ export class EditorFicha {
     for (const at of S.atributos) {
       if (num(antes.atributos[at]) === num(despues.atributos[at])) continue;
       const re = new RegExp(`(→\\s*${escRe(at)}\\s*:${CLOSE}[ \\t]*${OPEN})([+-]?\\d*)`, 'i');
-      // con «+» como el PAM antiguo, salvo si la ficha lo escribía sin él
-      if (!rep(re, (m, pre, viejo) => pre + (/^\d/.test(viejo) ? '' : '+') + num(despues.atributos[at]), at)) manual.push(`Atributo ${at}: no lo encontré`);
+      // 2.5.5: el número solo («1», «2»…), sin el «+» que ponía el PAM antiguo; si la ficha ya lo escribía con «+»
+      // («+4»), se deja igual que el resto de la ficha. Con la casilla vacía («→ Vigor:[/color]») va con un espacio delante.
+      if (!rep(re, (m, pre, viejo) => pre + (viejo === '' && !/[ \t]$/.test(pre) ? ' ' : '') + (/^\+/.test(viejo) ? '+' : '') + num(despues.atributos[at]), at)) manual.push(`Atributo ${at}: no lo encontré`);
     }
     const LV = '(?:Desentrenad[oa]|Novat[oa]|Competente|Expert[oa]|Maestr[oa]|Legendari[oa])\\s*\\(\\+\\d+\\)(?:\\s*\\/[^\\n]*)?';
     for (const h of S.listaHabilidades.filter(x => !x.multiple)) {
@@ -486,6 +493,42 @@ export class EditorFicha {
     if (forzar || pB.pr !== pC.pr || pB.prTxt !== pC.prTxt) rep(/(▋\s*Puntos de Rituales\s*:(?:\s*(?:\[\/color\]|<\/span>|<\/b>))*[ \t]*)([^\n<]*)/i, (m, pre) => pre + `${pC.prTxt} = [b]${pC.pr}[/b]`, 'Puntos de Rituales');
     if (num(antes.presentacion.pd) !== num(despues.presentacion.pd)) rep(/(▋\s*Puntos de Destino\s*:(?:\s*(?:\[\/color\]|<\/span>|<\/b>))*[ \t]*)(?:\[b\])?\d+(?:\[\/b\])?/i, (m, pre) => pre + `[b]${num(despues.presentacion.pd)}[/b]`, 'Puntos de Destino');
   }
+}
+
+/**
+ * 2.5.5: la plantilla del foro trae «Aquí» de muestra en cada desplegable vacío ([spoiler=TRASFONDOS]Aquí[/spoiler]).
+ * Cuando el desplegable ya tiene algo más (un trasfondo que puso el canje), el «Aquí» sobra: se quita su línea.
+ * Un desplegable que solo dice «Aquí» se deja como está. Solo cuenta lo que está directamente en cada desplegable
+ * (los de dentro se miran por separado), y lo que hay dentro de otro desplegable cuenta como «algo más».
+ * @param {string} t código BBCode de un mensaje
+ */
+export function sinAquiDeMuestra(t) {
+  const pares = [], pila = [], re = /\[(\/?)spoiler(?:=[^\]]*)?\]/gi; let m;
+  while ((m = re.exec(t))) {
+    if (!m[1]) pila.push({ abre: m.index, ci: m.index + m[0].length });
+    else if (pila.length) { const p = pila.pop(); pares.push({ ...p, cj: m.index, cfin: m.index + m[0].length }); }
+  }
+  const sinEtiquetas = s => s.replace(/\[[^\]\n]*\]/g, '');
+  const AQUI = /(^|\n)([ \t]*(?:\[[^\]\n]*\][ \t]*)*aqu[ií][.…!]*[ \t]*(?:\[[^\]\n]*\][ \t]*)*)(?=\n|$)/gi;
+  const borrar = [];
+  for (const p of pares) {
+    // lo de dentro de otros desplegables, tapado (mismo largo): solo se buscan «Aquí» directos
+    let directo = t.slice(p.ci, p.cj);
+    const hijos = pares.filter(q => q !== p && q.abre > p.abre && q.cj < p.cj && !pares.some(r => r !== p && r !== q && r.abre > p.abre && r.cj < p.cj && r.abre < q.abre && r.cj > q.cj));
+    for (const q of hijos) directo = directo.slice(0, q.abre - p.ci) + ' '.repeat(q.cfin - q.abre) + directo.slice(q.cfin - p.ci);
+    const tokens = [...directo.matchAll(AQUI)];
+    if (!tokens.length) continue;
+    let resto = directo; for (const k of tokens) resto = resto.replace(k[2], '');
+    const tieneAlgo = x => sinEtiquetas(x).split('\n').some(l => l.trim() && !/^aqu[ií][.…!]*$/i.test(l.trim()));
+    const algoMas = tieneAlgo(resto) || hijos.some(q => tieneAlgo(t.slice(q.ci, q.cj)));
+    if (!algoMas) continue;
+    for (const k of tokens) {
+      const ini = p.ci + k.index + k[1].length, fin = ini + k[2].length;
+      // con su salto de línea: el de después si lo hay; si no, el de antes
+      if (t[fin] === '\n') borrar.push([ini, fin + 1]); else if (k[1]) borrar.push([ini - 1, fin]); else borrar.push([ini, fin]);
+    }
+  }
+  return borrar.sort((a, b) => b[0] - a[0]).reduce((s, [a, b]) => s.slice(0, a) + s.slice(b), t);
 }
 
 /** Junta el texto nuevo con el código viejo línea a línea: las líneas que no cambiaron conservan sus enlaces, colores e imágenes. (Del PAM antiguo.) */

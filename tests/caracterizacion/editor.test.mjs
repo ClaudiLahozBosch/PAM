@@ -173,6 +173,18 @@ test('atributos, habilidades, puntos de destino y combate: idéntico al editor a
   assert.equal(r.leida.atributos.Destreza, ANTES.atributos.Destreza + 1);
   assert.equal(r.leida.presentacion.pd, ANTES.presentacion.pd + 1);
 });
+
+test('2.5.5: el atributo con la casilla vacía se escribe «1», sin «+» y con un espacio; si la ficha usa «+4», sigue con «+»', () => {
+  // como la plantilla del foro sin rellenar: «→ Vigor:[/color]» (visto con Julia Jordan, 12/12/2026)
+  const vacia = MORTIMER.replace('→ Vigor:[/color] +4', '→ Vigor:[/color]');
+  const antes = leer(vacia), d = copia(antes);
+  assert.equal(antes.atributos.Vigor, 0);
+  d.atributos.Vigor = 1; d.atributos.Destreza += 1;
+  const cod = E.aplicar(antes, d).partes[0].despues;
+  assert.match(cod, /→ Vigor:\[\/color\] 1\n/, 'sin «+» y con espacio');
+  assert.match(cod, /→ Destreza:\[\/color\] \+4\n/, 'la ficha de Mortimer escribe «+3»: queda «+4»');
+  assert.equal(leer(cod).atributos.Vigor, 1);
+});
 test('F04/F07: en una ficha de cinco partes cada cambio va a SU mensaje', () => {
   const IRVIN = JSON.parse(readFileSync(new URL('../fixtures/fichas/varias-partes.json', import.meta.url), 'utf8'));
   const antes = L.leer(IRVIN.partes, { tema: IRVIN.tema }).ficha;
@@ -225,4 +237,27 @@ test('el valor con su propio color (ficha de Elena, test-forito): atributo y hab
   assert.deepEqual(balance(cod), balance(ELENA));
   const leida = leer(cod);
   assert.equal(leida.habilidades.Atletismo, 2); assert.equal(leida.atributos.Vigor, 3); assert.equal(leida.habilidades.Pelea, 1);
+});
+
+test('2.5.5: al aplicar un canje a la plantilla sin rellenar, el «Aquí» de muestra sale de los desplegables que reciben algo', () => {
+  // como la ficha de Julia Jordan (12/12/2026): cada desplegable de MAGIA y OTROS con el «Aquí» de la plantilla
+  const sp = s => `[spoiler=${s}]Aquí[/spoiler]`;
+  const plantilla = ['[b]DATOS[/b]', '[color=#7c623e]▋ Nombre y Apellido:[/color] Nadie Todavía', '[b]CARACT.[/b]',
+    '[color=#7c623e]▋ Atributos:[/color] (Límites: ____)', ...['Vigor', 'Destreza', 'Carisma', 'Voluntad', 'Percepción', 'Inteligencia', 'Poder'].map(a => `[color=#7c623e]→ ${a}:[/color]`),
+    '[color=#7c623e]▋ Habilidades:[/color]', '[color=#7c623e]▋ Puntos de Destino:[/color] 1', '[b]MAGIA[/b]',
+    ...['HECHIZOS', 'POCIONES', 'RITUALES', 'OBJETOS/ARMAS', 'QUIDDITCH'].map(sp), '[b]OTROS[/b]',
+    ...['RAZA', 'IDIOMAS', 'TRASFONDOS', 'VENTAJAS', 'ESPECIALIZACIONES', 'TALENTOS', 'TÍTULOS ACADÉMICOS'].map(sp)].join('\n');
+  const antes = leer(plantilla), d = copia(antes);
+  d.atributos.Carisma = 1;
+  d.trasfondos.push(new Trasfondo({ tipo: 'Informantes', categoria: 'Hogwarts', nivel: 1 }));
+  const r = E.aplicar(antes, d), cod = r.partes[0].despues;
+  const bloque = s => (cod.match(new RegExp(`\\[spoiler=${s}\\]([\\s\\S]*?)\\[\\/spoiler\\]`)) || [])[1];
+  assert.doesNotMatch(bloque('TRASFONDOS'), /Aquí/, 'el desplegable que recibe el trasfondo ya no dice «Aquí»: ' + bloque('TRASFONDOS'));
+  assert.match(bloque('TRASFONDOS'), /Informantes/);
+  assert.equal(bloque('IDIOMAS'), 'Aquí', 'los que siguen vacíos, como estaban');
+  assert.equal(bloque('VENTAJAS'), 'Aquí');
+  assert.match(cod, /→ Carisma:\[\/color\] 1\n/);
+  const f = leer(cod);
+  assert.equal(f.trasfondos.length, 1); assert.equal(f.atributos.Carisma, 1);
+  assert.deepEqual(balance(cod), balance(plantilla), 'las etiquetas siguen cerradas');
 });
